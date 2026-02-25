@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="매매기록">
+<title>매매기록</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: #0a0a0a; color: #fff; font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; max-width: 480px; margin: 0 auto; min-height: 100vh; }
+  
+  .header { padding: 20px 20px 0; position: sticky; top: 0; background: #0a0a0a; z-index: 10; }
+  .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .header-title { font-size: 18px; font-weight: 700; }
+  .header-count { font-size: 11px; color: #444; font-family: monospace; }
+  .add-btn { background: #4ade80; border: none; border-radius: 10px; width: 40px; height: 40px; color: #000; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; }
+  
+  .tabs { display: flex; gap: 4px; background: rgba(255,255,255,0.04); border-radius: 10px; padding: 4px; margin-bottom: 16px; }
+  .tab { flex: 1; padding: 8px; border-radius: 7px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; background: transparent; color: #555; }
+  .tab.active { background: #fff; color: #000; }
+  
+  .content { padding: 0 20px 100px; }
+  
+  .empty { text-align: center; padding: 60px 0; color: #333; }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-text { font-size: 14px; }
+  
+  .trade-card { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; border: 1px solid transparent; border-left-width: 3px; }
+  .trade-card.profit { border-color: rgba(74,222,128,0.2); border-left-color: #4ade80; }
+  .trade-card.loss { border-color: rgba(248,113,113,0.2); border-left-color: #f87171; }
+  .card-row { display: flex; justify-content: space-between; align-items: flex-start; }
+  .card-name { font-size: 16px; font-weight: 700; }
+  .card-market { font-size: 10px; background: rgba(255,255,255,0.08); border-radius: 4px; padding: 2px 6px; margin-left: 8px; }
+  .card-code { font-size: 11px; color: #555; font-family: monospace; margin-top: 4px; }
+  .card-wr { font-size: 18px; font-weight: 700; font-family: monospace; text-align: right; }
+  .card-r { font-size: 11px; font-family: monospace; text-align: right; margin-top: 2px; }
+  .profit-color { color: #4ade80; }
+  .loss-color { color: #f87171; }
+  
+  .card-detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.06); display: none; }
+  .card-detail.open { display: block; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .detail-item label { font-size: 10px; color: #555; display: block; margin-bottom: 2px; }
+  .detail-item span { font-size: 13px; color: #ccc; font-family: monospace; }
+  .memo-box { margin-top: 10px; padding: 8px 10px; background: rgba(255,255,255,0.03); border-radius: 8px; font-size: 12px; color: #888; }
+  .delete-btn { margin-top: 12px; width: 100%; padding: 8px; background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); border-radius: 8px; color: #f87171; font-size: 12px; cursor: pointer; }
+  
+  .stat-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .stat-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px 16px; flex: 1; }
+  .stat-label { font-size: 10px; color: #666; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 6px; }
+  .stat-value { font-size: 22px; font-family: monospace; font-weight: 700; }
+  .section-title { font-size: 11px; color: #555; letter-spacing: 0.08em; margin: 16px 0 8px; }
+  .market-row { margin-bottom: 8px; padding: 12px 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .market-name { font-size: 13px; font-weight: 700; }
+  .market-count { font-size: 11px; color: #555; margin-left: 8px; }
+  .market-wr { font-size: 14px; font-family: monospace; }
+  .stop-row { margin-bottom: 8px; padding: 12px 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; }
+  .stop-header { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .stop-name { font-size: 13px; font-weight: 600; }
+  .stop-count { font-size: 11px; color: #555; }
+  .stop-stats { display: flex; gap: 16px; font-size: 12px; color: #888; }
+  
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100; display: flex; align-items: flex-end; }
+  .modal-overlay.hidden { display: none; }
+  .modal { width: 100%; max-height: 92vh; overflow-y: auto; background: #111; border-radius: 20px 20px 0 0; padding: 20px 20px 40px; }
+  .modal-handle { width: 40px; height: 4px; background: #333; border-radius: 2px; margin: 0 auto 20px; }
+  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+  
+  .modal-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .modal-tab { flex: 1; padding: 10px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; border: none; color: #666; background: rgba(255,255,255,0.05); }
+  .modal-tab.active { background: #4ade80; color: #000; }
+  
+  .upload-area { border: 2px dashed rgba(255,255,255,0.15); border-radius: 12px; padding: 30px; text-align: center; cursor: pointer; color: #555; margin-bottom: 16px; }
+  .upload-icon { font-size: 32px; margin-bottom: 8px; }
+  .preview-img { width: 100%; border-radius: 10px; margin-bottom: 10px; }
+  .analyze-btn { width: 100%; padding: 12px; background: #4ade80; border: none; border-radius: 10px; color: #000; font-weight: 700; font-size: 14px; cursor: pointer; margin-bottom: 8px; }
+  .analyze-btn:disabled { background: #333; color: #666; cursor: not-allowed; }
+  .success-msg { padding: 8px 12px; background: rgba(74,222,128,0.1); border-radius: 8px; font-size: 12px; color: #4ade80; margin-bottom: 12px; }
+  
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-item { display: flex; flex-direction: column; }
+  .form-item.full { grid-column: 1 / -1; }
+  .form-item label { font-size: 11px; color: #666; margin-bottom: 4px; }
+  .form-item input, .form-item select, .form-item textarea {
+    padding: 10px 12px; background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+    color: #fff; font-size: 14px; font-family: monospace; width: 100%;
+  }
+  .form-item textarea { resize: vertical; min-height: 60px; }
+  .save-btn { margin-top: 20px; width: 100%; padding: 14px; background: #4ade80; border: none; border-radius: 12px; color: #000; font-weight: 700; font-size: 15px; cursor: pointer; }
+
+  .loading-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; }
+  .loading-overlay.hidden { display: none; }
+  .spinner { width: 40px; height: 40px; border: 3px solid rgba(255,255,255,0.1); border-top-color: #4ade80; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="header-title">매매기록</div>
+      <div class="header-count" id="tradeCount">0 trades</div>
+    </div>
+    <button class="add-btn" onclick="openModal()">+</button>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('records', this)">기록</button>
+    <button class="tab" onclick="switchTab('stats', this)">통계</button>
+  </div>
+</div>
+
+<div class="content">
+  <div id="recordsTab">
+    <div class="empty" id="emptyState">
+      <div class="empty-icon">📊</div>
+      <div class="empty-text">+ 버튼으로 첫 거래를 기록하세요</div>
+    </div>
+    <div id="tradeList"></div>
+  </div>
+  <div id="statsTab" style="display:none">
+    <div id="statsContent"></div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay hidden" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">매매 기록 추가</div>
+    <div class="modal-tabs">
+      <button class="modal-tab active" onclick="switchModalTab('ai', this)">📸 스샷 분석</button>
+      <button class="modal-tab" onclick="switchModalTab('manual', this)">✏️ 직접 입력</button>
+    </div>
+
+    <div id="aiTab">
+      <input type="file" id="imgInput" accept="image/*" style="display:none" onchange="handleImg(event)">
+      <div class="upload-area" id="uploadArea" onclick="document.getElementById('imgInput').click()">
+        <div class="upload-icon">📷</div>
+        <div>매매 스크린샷 업로드</div>
+      </div>
+      <img id="previewImg" class="preview-img" style="display:none">
+      <button class="analyze-btn" id="analyzeBtn" style="display:none" onclick="analyzeWithAI()">🔍 AI 자동 분석</button>
+      <div class="success-msg" id="successMsg" style="display:none">✅ 분석 완료! 아래에서 확인/수정 후 저장하세요.</div>
+    </div>
+
+    <div class="form-grid" id="formGrid">
+      <div class="form-item"><label>코드</label><input id="f_코드" placeholder="-"></div>
+      <div class="form-item"><label>종목명</label><input id="f_종목명" placeholder="-"></div>
+      <div class="form-item"><label>시장</label>
+        <select id="f_시장"><option>코스닥</option><option>코스피</option><option>나스닥</option><option>NYSE</option></select>
+      </div>
+      <div class="form-item"><label>진입방식</label>
+        <select id="f_진입방식"><option>시가</option><option>종가</option><option>장중</option></select>
+      </div>
+      <div class="form-item"><label>진입일 (YYYY-MM-DD)</label><input id="f_진입일" placeholder="2024-01-01"></div>
+      <div class="form-item"><label>진입가</label><input id="f_진입가" type="number" placeholder="-"></div>
+      <div class="form-item"><label>괴리율 (%)</label><input id="f_괴리율" type="number" placeholder="-"></div>
+      <div class="form-item"><label>손절선 종류</label>
+        <select id="f_손절선종류"><option>20일선</option><option>10일선</option><option>기계적</option></select>
+      </div>
+      <div class="form-item"><label>손절가</label><input id="f_손절가" type="number" placeholder="-"></div>
+      <div class="form-item"><label>손절거리 (%)</label><input id="f_손절거리" type="number" placeholder="-"></div>
+      <div class="form-item"><label>진입비중 (%)</label><input id="f_진입비중" type="number" placeholder="-"></div>
+      <div class="form-item"><label>청산유형</label>
+        <select id="f_청산유형"><option>익절</option><option>손절</option><option>기간청산</option><option>기타</option></select>
+      </div>
+      <div class="form-item"><label>청산일 (YYYY-MM-DD)</label><input id="f_청산일" placeholder="2024-01-01"></div>
+      <div class="form-item"><label>청산가</label><input id="f_청산가" type="number" placeholder="-"></div>
+      <div class="form-item"><label>보유일수</label><input id="f_보유일수" type="number" placeholder="-"></div>
+      <div class="form-item"><label>수익률 (%)</label><input id="f_수익률" type="number" step="0.01" placeholder="-"></div>
+      <div class="form-item"><label>R값</label><input id="f_R값" type="number" step="0.01" placeholder="-"></div>
+      <div class="form-item full"><label>메모</label><textarea id="f_메모" placeholder="메모 입력..."></textarea></div>
+    </div>
+    <button class="save-btn" onclick="saveTrade()">저장</button>
+  </div>
+</div>
+
+<!-- Loading -->
+<div class="loading-overlay hidden" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div style="color:#aaa;font-size:14px">AI 분석 중...</div>
+</div>
+
+<script>
+const MARKET_COLORS = { "코스피": "#4ade80", "코스닥": "#60a5fa", "나스닥": "#f59e0b", "NYSE": "#a78bfa" };
+let trades = [];
+let currentTab = 'records';
+let imgBase64 = null;
+let imgType = null;
+
+// Storage
+function loadTrades() {
+  try {
+    const saved = localStorage.getItem('trades_v1');
+    if (saved) trades = JSON.parse(saved);
+  } catch(e) {}
+  render();
+}
+
+function saveTrades() {
+  try { localStorage.setItem('trades_v1', JSON.stringify(trades)); } catch(e) {}
+}
+
+// Tab
+function switchTab(tab, el) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('recordsTab').style.display = tab === 'records' ? 'block' : 'none';
+  document.getElementById('statsTab').style.display = tab === 'stats' ? 'block' : 'none';
+  if (tab === 'stats') renderStats();
+}
+
+// Modal
+function openModal() {
+  resetForm();
+  document.getElementById('modalOverlay').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.add('hidden');
+}
+
+function closeModalOutside(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+}
+
+function switchModalTab(tab, el) {
+  document.querySelectorAll('.modal-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('aiTab').style.display = tab === 'ai' ? 'block' : 'none';
+}
+
+function resetForm() {
+  ['코드','종목명','진입일','진입가','괴리율','손절가','손절거리','진입비중','청산일','청산가','보유일수','수익률','R값','메모'].forEach(k => {
+    const el = document.getElementById('f_' + k);
+    if (el) el.value = '';
+  });
+  document.getElementById('f_시장').value = '코스닥';
+  document.getElementById('f_진입방식').value = '시가';
+  document.getElementById('f_손절선종류').value = '20일선';
+  document.getElementById('f_청산유형').value = '익절';
+  document.getElementById('previewImg').style.display = 'none';
+  document.getElementById('uploadArea').style.display = 'block';
+  document.getElementById('analyzeBtn').style.display = 'none';
+  document.getElementById('successMsg').style.display = 'none';
+  document.getElementById('imgInput').value = '';
+  imgBase64 = null; imgType = null;
+  document.getElementById('aiTab').style.display = 'block';
+  document.querySelectorAll('.modal-tab').forEach((t,i) => { t.classList.toggle('active', i===0); });
+}
+
+// Image
+function handleImg(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  imgType = f.type;
+  const reader = new FileReader();
+  reader.onload = r => {
+    imgBase64 = r.target.result.split(',')[1];
+    document.getElementById('previewImg').src = r.target.result;
+    document.getElementById('previewImg').style.display = 'block';
+    document.getElementById('uploadArea').style.display = 'none';
+    document.getElementById('analyzeBtn').style.display = 'block';
+    document.getElementById('successMsg').style.display = 'none';
+  };
+  reader.readAsDataURL(f);
+}
+
+async function analyzeWithAI() {
+  if (!imgBase64) return;
+  document.getElementById('loadingOverlay').classList.remove('hidden');
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: imgType, data: imgBase64 } },
+            { type: 'text', text: `이 매매 스크린샷에서 정보를 추출해서 JSON으로만 답해. 다른 텍스트 없이 순수 JSON만.
+필드: 코드, 종목명, 시장(코스피/코스닥/나스닥/NYSE), 진입일(YYYY-MM-DD), 진입가(숫자), 괴리율(숫자), 진입방식(시가/종가/장중), 손절선종류(20일선/10일선/기계적), 손절가(숫자), 손절거리(숫자), 진입비중(숫자), 청산일(YYYY-MM-DD), 청산가(숫자), 청산유형(익절/손절/기간청산/기타), 보유일수(숫자), 수익률(숫자), R값(숫자), 메모
+모르는 필드는 null.` }
+          ]
+        }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.map(c => c.text||'').join('') || '';
+    const parsed = JSON.parse(text.replace(/```json|```/g,'').trim());
+    const keyMap = { 괴리율:'f_괴리율', 손절거리:'f_손절거리', 진입비중:'f_진입비중', 수익률:'f_수익률', 손절선종류:'f_손절선종류' };
+    Object.entries(parsed).forEach(([k,v]) => {
+      if (v === null || v === undefined) return;
+      const id = keyMap[k] || ('f_' + k);
+      const el = document.getElementById(id);
+      if (el) el.value = v;
+    });
+    document.getElementById('successMsg').style.display = 'block';
+    document.getElementById('analyzeBtn').style.display = 'none';
+  } catch(e) {
+    alert('AI 분석 실패. 직접 입력해주세요.');
+  }
+  document.getElementById('loadingOverlay').classList.add('hidden');
+}
+
+function saveTrade() {
+  const trade = {
+    No: String(trades.length + 1),
+    코드: document.getElementById('f_코드').value,
+    종목명: document.getElementById('f_종목명').value,
+    시장: document.getElementById('f_시장').value,
+    진입방식: document.getElementById('f_진입방식').value,
+    진입일: document.getElementById('f_진입일').value,
+    진입가: document.getElementById('f_진입가').value,
+    '괴리율(%)': document.getElementById('f_괴리율').value,
+    손절선종류: document.getElementById('f_손절선종류').value,
+    손절가: document.getElementById('f_손절가').value,
+    '손절거리(%)': document.getElementById('f_손절거리').value,
+    '진입비중(%)': document.getElementById('f_진입비중').value,
+    청산유형: document.getElementById('f_청산유형').value,
+    청산일: document.getElementById('f_청산일').value,
+    청산가: document.getElementById('f_청산가').value,
+    보유일수: document.getElementById('f_보유일수').value,
+    '수익률(%)': document.getElementById('f_수익률').value,
+    R값: document.getElementById('f_R값').value,
+    메모: document.getElementById('f_메모').value,
+  };
+  trades.push(trade);
+  saveTrades();
+  closeModal();
+  render();
+}
+
+function deleteTrade(no) {
+  if (!confirm('삭제할까요?')) return;
+  trades = trades.filter(t => t.No !== no);
+  trades.forEach((t, i) => t.No = String(i+1));
+  saveTrades();
+  render();
+}
+
+function toggleCard(no) {
+  const detail = document.getElementById('detail_' + no);
+  if (detail) detail.classList.toggle('open');
+}
+
+function render() {
+  document.getElementById('tradeCount').textContent = trades.length + ' trades';
+  const list = document.getElementById('tradeList');
+  const empty = document.getElementById('emptyState');
+  
+  if (trades.length === 0) {
+    empty.style.display = 'block';
+    list.innerHTML = '';
+    return;
+  }
+  empty.style.display = 'none';
+  
+  list.innerHTML = [...trades].reverse().map(t => {
+    const wr = parseFloat(t['수익률(%)']);
+    const rv = parseFloat(t['R값']);
+    const isProfit = wr > 0;
+    const wrStr = isNaN(wr) ? '-' : (isProfit ? '+' : '') + wr.toFixed(2) + '%';
+    const rStr = isNaN(rv) ? '-' : (rv > 0 ? '+' : '') + rv.toFixed(2);
+    const mktColor = MARKET_COLORS[t['시장']] || '#888';
+    return `
+    <div class="trade-card ${isProfit ? 'profit' : 'loss'}" onclick="toggleCard('${t.No}')">
+      <div class="card-row">
+        <div>
+          <div style="display:flex;align-items:center">
+            <span class="card-name">${t['종목명']||'-'}</span>
+            <span class="card-market" style="color:${mktColor}">${t['시장']||''}</span>
+          </div>
+          <div class="card-code">${t['코드']||''} · ${t['진입일']||''} → ${t['청산일']||''}</div>
+        </div>
+        <div>
+          <div class="card-wr ${isProfit ? 'profit-color' : 'loss-color'}">${wrStr}</div>
+          <div class="card-r ${isNaN(rv) ? '' : rv > 0 ? 'profit-color' : 'loss-color'}">R: ${rStr}</div>
+        </div>
+      </div>
+      <div class="card-detail" id="detail_${t.No}">
+        <div class="detail-grid">
+          <div class="detail-item"><label>진입가</label><span>${t['진입가']||'-'}</span></div>
+          <div class="detail-item"><label>청산가</label><span>${t['청산가']||'-'}</span></div>
+          <div class="detail-item"><label>괴리율</label><span>${t['괴리율(%)'] ? t['괴리율(%)']+' %' : '-'}</span></div>
+          <div class="detail-item"><label>진입방식</label><span>${t['진입방식']||'-'}</span></div>
+          <div class="detail-item"><label>손절선</label><span>${t['손절선종류']||'-'}</span></div>
+          <div class="detail-item"><label>손절가</label><span>${t['손절가']||'-'}</span></div>
+          <div class="detail-item"><label>손절거리</label><span>${t['손절거리(%)'] ? t['손절거리(%)']+' %' : '-'}</span></div>
+          <div class="detail-item"><label>진입비중</label><span>${t['진입비중(%)'] ? t['진입비중(%)']+' %' : '-'}</span></div>
+          <div class="detail-item"><label>청산유형</label><span>${t['청산유형']||'-'}</span></div>
+          <div class="detail-item"><label>보유일수</label><span>${t['보유일수'] ? t['보유일수']+'일' : '-'}</span></div>
+        </div>
+        ${t['메모'] ? `<div class="memo-box">📝 ${t['메모']}</div>` : ''}
+        <button class="delete-btn" onclick="event.stopPropagation();deleteTrade('${t.No}')">삭제</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderStats() {
+  const completed = trades.filter(t => t['수익률(%)']);
+  const profits = completed.filter(t => parseFloat(t['수익률(%)']) > 0);
+  const winRate = completed.length ? (profits.length / completed.length * 100).toFixed(1) : '-';
+  const avgR = completed.length ? (completed.reduce((s,t) => s+(parseFloat(t['R값'])||0),0)/completed.length).toFixed(2) : '-';
+  const avgWr = completed.length ? (completed.reduce((s,t) => s+(parseFloat(t['수익률(%)'])||0),0)/completed.length).toFixed(2) : '-';
+  const wrColor = parseFloat(winRate) >= 50 ? '#4ade80' : '#f87171';
+  const rColor = parseFloat(avgR) > 0 ? '#4ade80' : '#f87171';
+  const wrColor2 = parseFloat(avgWr) > 0 ? '#4ade80' : '#f87171';
+
+  let html = `
+  <div class="section-title">전체 요약</div>
+  <div class="stat-row">
+    <div class="stat-card"><div class="stat-label">총 거래</div><div class="stat-value">${trades.length}</div></div>
+    <div class="stat-card"><div class="stat-label">승률</div><div class="stat-value" style="color:${wrColor}">${winRate === '-' ? '-' : winRate+'%'}</div></div>
+  </div>
+  <div class="stat-row">
+    <div class="stat-card"><div class="stat-label">평균 R</div><div class="stat-value" style="color:${rColor}">${avgR}</div></div>
+    <div class="stat-card"><div class="stat-label">평균 수익률</div><div class="stat-value" style="color:${wrColor2}">${avgWr === '-' ? '-' : avgWr+'%'}</div></div>
+  </div>
+  <div class="section-title">시장별</div>`;
+
+  ['코스피','코스닥','나스닥','NYSE'].forEach(mkt => {
+    const mt = completed.filter(t => t['시장'] === mkt);
+    if (!mt.length) return;
+    const mwr = (mt.filter(t => parseFloat(t['수익률(%)'])>0).length/mt.length*100).toFixed(1);
+    html += `<div class="market-row">
+      <div><span class="market-name" style="color:${MARKET_COLORS[mkt]}">${mkt}</span><span class="market-count">${mt.length}건</span></div>
+      <div class="market-wr" style="color:${parseFloat(mwr)>=50?'#4ade80':'#f87171'}">승률 ${mwr}%</div>
+    </div>`;
+  });
+
+  html += `<div class="section-title">손절선별</div>`;
+  ['20일선','10일선','기계적'].forEach(type => {
+    const tt = completed.filter(t => t['손절선종류'] === type);
+    if (!tt.length) return;
+    const twr = (tt.filter(t=>parseFloat(t['수익률(%)'])>0).length/tt.length*100).toFixed(1);
+    const tr = (tt.reduce((s,t)=>s+(parseFloat(t['R값'])||0),0)/tt.length).toFixed(2);
+    html += `<div class="stop-row">
+      <div class="stop-header"><span class="stop-name">${type}</span><span class="stop-count">${tt.length}건</span></div>
+      <div class="stop-stats">
+        <span>승률 <strong style="color:${parseFloat(twr)>=50?'#4ade80':'#f87171'};font-family:monospace">${twr}%</strong></span>
+        <span>평균R <strong style="color:${parseFloat(tr)>0?'#4ade80':'#f87171'};font-family:monospace">${tr}</strong></span>
+      </div>
+    </div>`;
+  });
+
+  document.getElementById('statsContent').innerHTML = html;
+}
+
+loadTrades();
+</script>
+</body>
+</html>
